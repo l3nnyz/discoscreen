@@ -43,12 +43,26 @@ Pour ajuster la vitesse de l'effet, utilisez `-speed` :
 .\discoscreen.exe -speed fast
 ```
 
-`-speed` accepte les valeurs suivantes : `slower`, `slow`, `normal`, `fast`, `fastest`. Sa valeur par défaut est `normal`. Une valeur invalide affiche un avertissement et l'effet se lance en vitesse `normal`.
+`-speed` accepte les valeurs suivantes : `slower`, `slow`, `normal`, `fast`, `fastest`, `ultra`. La valeur `ultra` (100 ms) n'est utilisable qu'avec `-transition` ; sans cette option, l'effet se lance en vitesse `normal` avec un avertissement. Sa valeur par défaut est `normal`. Une valeur invalide affiche un avertissement et l'effet se lance en vitesse `normal`.
+
+Pour régler l'intensité des couleurs, utilisez `-intensity` :
+
+```powershell
+.\discoscreen.exe -intensity high
+```
+
+`-intensity` accepte `low`, `normal` et `high`. Sa valeur par défaut est `normal`. `low` divise la variation de couleur par deux, `high` la double. Une valeur invalide affiche un avertissement et l'effet se lance en intensité `normal`.
+
+Par défaut, chaque changement de couleur est aléatoire. Avec `-transition`, les couleurs passent en fondu progressif d'une teinte à la suivante :
+
+```powershell
+.\discoscreen.exe -transition
+```
 
 Vous pouvez combiner les options :
 
 ```powershell
-.\discoscreen.exe -exittime 60 -speed fast -noescape
+.\discoscreen.exe -exittime 60 -speed fast -noescape -transition
 ```
 
 ## 🛠️ Compiler le projet

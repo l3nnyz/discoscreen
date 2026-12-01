@@ -21,6 +21,7 @@ func main() {
 	var errorChannel = make(chan error, 1)
 	var timeout <-chan time.Time
 	delay := selectSpeed()
+	amplitude := selectIntensity()
 
 	stop := make(chan struct{})
 	var wg sync.WaitGroup
@@ -37,7 +38,7 @@ func main() {
 	signal.Notify(interrupt, os.Interrupt, syscall.SIGTERM)
 
 	wg.Add(1)
-	go effect(stop, &wg, delay, errorChannel)
+	go effect(stop, &wg, delay, amplitude, errorChannel)
 
 	if *exitTime > 0 {
 		timeout = time.After(time.Duration(*exitTime) * time.Second)
@@ -92,7 +93,7 @@ func formatDuration(d time.Duration) string {
 	return fmt.Sprintf("%02d:%02d:%02d", total/3600, total%3600/60, total%60)
 }
 
-func effect(stop <-chan struct{}, g *sync.WaitGroup, delay time.Duration, errChannel chan<- error) {
+func effect(stop <-chan struct{}, g *sync.WaitGroup, delay time.Duration, amplitude float32, errChannel chan<- error) {
 	defer g.Done()
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
@@ -105,8 +106,25 @@ func effect(stop <-chan struct{}, g *sync.WaitGroup, delay time.Duration, errCha
 
 	defer MagUninitialize.Call()
 
+	fromOffsets := randomOffsets(amplitude)
+	toOffsets := randomOffsets(amplitude)
+	transitionStep := 0
+
 	for {
-		effect := MAGCOLOREFFECT{
+		var offsets [3]float32
+		if *transition {
+			offsets = interpolateOffsets(fromOffsets, toOffsets, float32(transitionStep)/transitionSteps)
+			transitionStep++
+			if transitionStep > transitionSteps {
+				fromOffsets = toOffsets
+				toOffsets = randomOffsets(amplitude)
+				transitionStep = 0
+			}
+		} else {
+			offsets = randomOffsets(amplitude)
+		}
+
+		colorEffect := MAGCOLOREFFECT{
 			Transform: [5][5]float32{
 				{1, 0, 0, 0, 0},
 				{0, 1, 0, 0, 0},
@@ -117,10 +135,10 @@ func effect(stop <-chan struct{}, g *sync.WaitGroup, delay time.Duration, errCha
 		}
 
 		for i := 0; i < 3; i++ {
-			effect.Transform[4][i] = rand.Float32()*0.05 - 0.035
+			colorEffect.Transform[4][i] = offsets[i]
 		}
 
-		_, _, err := MagSetFullscreenColorEffect.Call(uintptr(unsafe.Pointer(&effect)))
+		_, _, err := MagSetFullscreenColorEffect.Call(uintptr(unsafe.Pointer(&colorEffect)))
 		if !errors.Is(err, windows.ERROR_SUCCESS) && !errors.Is(err, windows.ERROR_NOT_READY) {
 			errChannel <- fmt.Errorf("MagSetFullscreenColorEffect call error: %s", err)
 			return
@@ -134,15 +152,43 @@ func effect(stop <-chan struct{}, g *sync.WaitGroup, delay time.Duration, errCha
 	}
 }
 
+func randomOffsets(amplitude float32) [3]float32 {
+	var offsets [3]float32
+	for i := range offsets {
+		offsets[i] = (rand.Float32()*0.05 - 0.035) * amplitude
+	}
+	return offsets
+}
+
+func interpolateOffsets(from, to [3]float32, progress float32) [3]float32 {
+	var result [3]float32
+	for i := range result {
+		result[i] = from[i] + (to[i]-from[i])*progress
+	}
+	return result
+}
+
 func isEscape() bool {
 	ret, _, _ := GetAsyncKeyState.Call(uintptr(VK_ESCAPE))
 	return int16(ret) < 0
 }
 
 func selectSpeed() time.Duration {
+	if *speed == "ultra" && !*transition {
+		fmt.Println("Speed \"ultra\" requires -transition. Using normal speed.")
+		return speeds["normal"]
+	}
 	if delay, ok := speeds[*speed]; ok {
 		return delay
 	}
-	fmt.Printf("Invalid speed %q (expected slower/slow/normal/fast/fastest). Using normal speed.\n", *speed)
+	fmt.Printf("Invalid speed %q (expected slower/slow/normal/fast/fastest/ultra). Using normal speed.\n", *speed)
 	return speeds["normal"]
+}
+
+func selectIntensity() float32 {
+	if amplitude, ok := intensities[*intensity]; ok {
+		return amplitude
+	}
+	fmt.Printf("Invalid intensity %q (expected low/normal/high). Using normal intensity.\n", *intensity)
+	return intensities["normal"]
 }
