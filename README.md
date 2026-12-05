@@ -81,3 +81,7 @@ Nécessite Windows et Go 1.26 ou une version ultérieure. Depuis le dossier du p
 ```
 
 > **Note :** les variations de couleur sont faibles (environ 5 % au maximum). Si vous êtes sensible aux changements de lumière, préférez une vitesse lente (`-speed slow` ou `-speed slower`).
+
+## Licence
+
+Distribué sous licence MIT. Voir le fichier [LICENSE](LICENSE).
